@@ -5,7 +5,7 @@
 ☕ **[BUY ME A COFFEE](https://buymeacoffee.com/marcelohcoe)**
 
 You can buy me a coffee to support and keep developing GTA VI Story Mode. Remember, the mod is free and will always remain free!
-
+---
 **English** | [Português](#português)
 
 Paws & Found adds a lost pet app to your in-game phone in GTA VI. Pick a request, meet the owner, search the area and bring their dog, cat or chicken back home for a reward.
