@@ -293,3 +293,5 @@ Achou um bug ou tem uma ideia? Abra uma [issue](../../issues). Se for um bug, co
 ## Créditos e licença
 
 Mod feito por **CapraCoding**, com licença [MIT](LICENSE). Os créditos completos estão [na seção em inglês](#credits), e as partes feitas por outras pessoas mantêm as licenças delas.
+
+portwatch-verify-jrfz2ymxcx3n
