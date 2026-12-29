@@ -4,7 +4,6 @@
 ---
 ☕ **[BUY ME A COFFEE](https://buymeacoffee.com/marcelohcoe)**
 
-<<<<<<< Updated upstream
 You can buy me a coffee to support and keep developing GTA VI Story Mode. Remember, the mod is free and will always remain free!
 ---
 =======
