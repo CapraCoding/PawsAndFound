@@ -13,7 +13,8 @@
 --   ready() -> boolean          a character is loaded
 --   label() -> string           the tile's name
 --   model() -> table            what to show (see draw_* below)
---   act(action, index)          "take" (index), "gps", "quit"
+--   act(action, index)          "take" (index), "gps", "quit", "range"
+--   opened()                    the app was just opened
 --   log(string)
 --   say(key)                    a line of text for the player
 --   get(key), set(key, value)   saved settings
@@ -25,18 +26,22 @@ local Input = require("paws_found_input")
 local App = {}
 
 local ICON = "paws_found_ui/icon_dark.png"
-local SHEET, SHEET_W, SHEET_H = "paws_found_ui/portraits.png", 1280, 1152 -- 5 a row, 256 px each, then the stars
+local SHEET, SHEET_W, SHEET_H = "paws_found_ui/portraits_v2.png", 1280, 1664 -- 5 a row, 256 px each, then the stars
+local STARS = 1536 -- where the stars are in the sheet
 local PORTRAIT = {}
 for i, n in {
     "labrador", "shepherd", "collie", "frenchie", "chihuahua",
     "poodle", "yorkie", "cat", "hen_white", "hen_red",
     "rooster_white", "rooster_red", "m_city", "m_day", "m_rural",
     "m_old", "f_city", "f_day", "f_rural", "f_old",
+    "iguana", "rabbit", "raccoon", "gator", "croc",
+    "tiger", "panther", "bear", "alien",
 } do PORTRAIT[n] = i - 1 end
 
 local W, H = 440, 440 * 1206 / 690 -- the shape of the phone's screen
 local M = 20     -- side margin
 local ROWS = 4   -- reviews on one page
+local CARDS = 3  -- requests on one page
 local COL = {
     screen = { 17, 20, 24, 1 }, card = { 28, 33, 39, 1 }, pick = { 41, 49, 58, 1 }, line = { 52, 60, 70, 1 },
     ink = { 236, 239, 242, 1 }, soft = { 148, 159, 171, 1 },
@@ -59,6 +64,7 @@ local PLAY_ACTIONS = {
 
 local host: any = nil
 local open, tab, pick, confirm = false, 1, 1, false
+local first = 1 -- the requests: first on the page
 local row, top, reading = 1, 1, false -- the reviews: chosen, first on the page, one opened
 local tile: number? = nil
 local tile_try, tile_tries = 0.0, 0
@@ -314,22 +320,27 @@ local function uv(x: number, y: number, w: number): any
 end
 
 local function portrait(name: string, x: number, y: number, size: number)
-    local sheet = Draw.picture(SHEET, "paws_found_portraits")
+    if name == "?" then
+        Draw.round_rect(x, y, size, size, 12, COL.line)
+        text("???", x + size / 2, y + size * 0.3, size * 0.34, COL.gold, { align = "center", face = "bold" })
+        return
+    end
+    local sheet = Draw.picture(SHEET, "paws_found_portraits_v2")
     local i = PORTRAIT[name]
     if sheet and i then Draw.image(sheet, x, y, size, size, nil, uv((i % 5) * 256, i // 5 * 256, 256)) end
 end
 
 -- score in halves: 0.5 to 5
 local function stars(score: number, x: number, y: number, size: number)
-    local sheet = Draw.picture(SHEET, "paws_found_portraits")
+    local sheet = Draw.picture(SHEET, "paws_found_portraits_v2")
     if not sheet then return end
     for i = 1, 5 do
         local sx = x + (i - 1) * size * 1.12
         if score >= i then
-            Draw.image(sheet, sx, y, size, size, COL.gold, uv(0, 1024, 128))
+            Draw.image(sheet, sx, y, size, size, COL.gold, uv(0, STARS, 128))
         else
-            Draw.image(sheet, sx, y, size, size, COL.line, uv(0, 1024, 128))
-            if score >= i - 0.5 then Draw.image(sheet, sx, y, size, size, COL.gold, uv(128, 1024, 128)) end
+            Draw.image(sheet, sx, y, size, size, COL.line, uv(0, STARS, 128))
+            if score >= i - 0.5 then Draw.image(sheet, sx, y, size, size, COL.gold, uv(128, STARS, 128)) end
         end
     end
 end
@@ -344,24 +355,45 @@ local function button(label: string, y: number, on: boolean, danger: boolean?)
     text(label, W / 2, y + 12, 22, if on then (if danger then COL.ink else COL.screen) else COL.soft, { align = "center", face = "bold", max = W - 80 })
 end
 
+-- where in a long list the page is
+local function scrollbar(at: number, page: number, all: number, h: number)
+    if all <= page then return end
+    Draw.rect(W - 12, 162, 3, h, COL.card)
+    Draw.rect(W - 12, 162 + h * (at - 1) / all, 3, h * page / all, COL.soft)
+end
+
+-- a long name gets smaller letters instead of being cut
+local function fitted(label: string, size: number, max: number): number
+    local w = Draw.text(label, 0, 0, { size = size, face = "bold", measure = true })
+    return if w > max then math.max(16, math.floor(size * max / w)) else size
+end
+
 local function draw_offers(m: any)
-    text(m.words.pick, M, 128, 19, COL.soft, { max = W - M * 2 })
-    for i, o in m.offers do
-        local y = 162 + (i - 1) * 152
-        card(M, y, W - M * 2, 140, i == pick)
-        portrait(o.pic, M + 16, y + 16, 108)
-        text(o.name, M + 142, y + 18, 28, COL.ink, { face = "bold", max = 238 })
-        text(o.breed, M + 142, y + 54, 19, COL.soft, { max = 238 })
-        text(o.owner, M + 142, y + 98, 19, COL.soft, { max = 150 })
-        text(o.pay, W - M - 18, y + 94, 24, COL.green, { face = "bold", align = "right" })
+    text(m.words.pick, M, 128, 19, COL.soft, { max = 320 })
+    text(tostring(#m.offers), W - M, 128, 19, COL.soft, { align = "right" })
+    first = math.clamp(first, math.max(1, pick - CARDS + 1), math.max(1, pick))
+    for k = 0, CARDS - 1 do
+        local o = m.offers[first + k]
+        if o then
+            local y = 162 + k * 152
+            card(M, y, W - M * 2, 140, first + k == pick)
+            portrait(o.pic, M + 16, y + 16, 108)
+            local size = fitted(o.name, 28, 158)
+            text(o.name, M + 142, y + 18 + (28 - size) / 2, size, COL.ink, { face = "bold", max = 162 })
+            text(o.xp, W - M - 18, y + 24, 18, COL.gold, { face = "bold", align = "right" })
+            text(o.breed, M + 142, y + 54, 19, COL.soft, { max = 238 })
+            text(o.owner, M + 142, y + 98, 19, COL.soft, { max = 164 })
+            text(o.pay, W - M - 18, y + 94, 24, COL.green, { face = "bold", align = "right" })
+        end
     end
+    scrollbar(first, CARDS, #m.offers, CARDS * 152 - 12)
 end
 
 local function pair(a: any, y: number, size: number)
     for i, p in { { a.owner_pic, a.owner }, { a.pic, a.name } } do
         local cx = if i == 1 then W * 0.29 else W * 0.71
         portrait(p[1], cx - size / 2, y, size)
-        text(p[2], cx, y + size + 10, 22, COL.ink, { align = "center", face = "bold", max = 180 })
+        text(p[2], cx, y + size + 10, fitted(p[2], 22, 176), COL.ink, { align = "center", face = "bold", max = 180 })
     end
 end
 
@@ -404,11 +436,7 @@ local function draw_history(m: any)
             text(r.date, W - M - 16, y + 77, 17, COL.soft, { align = "right" })
         end
     end
-    if #list > ROWS then -- where in the list we are
-        local h = ROWS * 132 - 12
-        Draw.rect(W - 12, 162, 3, h, COL.card)
-        Draw.rect(W - 12, 162 + h * (top - 1) / #list, 3, h * ROWS / #list, COL.soft)
-    end
+    scrollbar(top, ROWS, #list, ROWS * 132 - 12)
 end
 
 local function draw_review(m: any)
@@ -433,12 +461,17 @@ local function draw_me(m: any)
     local n = math.clamp(m.me.progress, 0, 1)
     Draw.rect(M + 20, 226, W - M * 2 - 40, 8, COL.line)
     if n > 0 then Draw.rect(M + 20, 226, (W - M * 2 - 40) * n, 8, COL.gold) end
-    card(M, 278, W - M * 2, #m.me.rows * 62 + 8)
+    local set = m.me.setting
+    card(M, 276, W - M * 2, 88, true)
+    text(set.label, M + 20, 290, 21, COL.ink, { face = "bold", max = 200 })
+    text(set.value, W - M - 20, 290, 21, COL.gold, { align = "right", face = "bold" })
+    text(set.note, M + 20, 326, 17, COL.soft, { max = W - M * 2 - 40 })
+    card(M, 378, W - M * 2, #m.me.rows * 56 + 8)
     for i, r in m.me.rows do
-        local y = 282 + (i - 1) * 62
+        local y = 382 + (i - 1) * 56
         if i > 1 then Draw.rect(M + 20, y, W - M * 2 - 40, 1, COL.line) end
-        text(r.label, M + 20, y + 18, 21, COL.soft, { max = 220 })
-        text(r.value, W - M - 20, y + 16, 24, if r.money then COL.green else COL.ink, { align = "right", face = "bold" })
+        text(r.label, M + 20, y + 15, 21, COL.soft, { max = 220 })
+        text(r.value, W - M - 20, y + 13, 24, if r.money then COL.green else COL.ink, { align = "right", face = "bold" })
     end
 end
 
@@ -459,6 +492,7 @@ local function draw(m: any)
     local hint = if tab == 1 then string.format(m.words.hint, Input.name("accept"), Input.name("back"))
         elseif read then string.format(m.words.hint_read, Input.name("accept"), Input.name("back"))
         elseif reading then string.format(m.words.hint_back, Input.name("back"))
+        elseif tab == 3 then string.format(m.words.hint_set, Input.name("accept"), Input.name("back"))
         else string.format(m.words.hint_close, Input.name("back"))
     text(hint, W / 2, H - 38, 17, COL.soft, { align = "center", max = W - 40 })
 end
@@ -486,7 +520,8 @@ end
 function App.open()
     if open then return end
     open, tab, pick, confirm = true, 1, 1, false
-    row, top, reading = 1, 1, false
+    row, top, reading, first = 1, 1, false, 1
+    if host.opened then host.opened() end
     Input.settle()
     read_screen()
     failed, waited = false, 0
@@ -523,7 +558,10 @@ local function buttons(m: any)
         if Input.pressed("accept") then reading = not reading end
         return
     end
-    if tab == 3 then return end
+    if tab == 3 then
+        if Input.pressed("accept") then host.act("range") end
+        return
+    end
     local n = if m.case then 2 else #m.offers
     if Input.pressed("up") then pick, confirm = (pick - 2) % n + 1, false end
     if Input.pressed("down") then pick, confirm = pick % n + 1, false end
@@ -531,7 +569,7 @@ local function buttons(m: any)
     if not Input.pressed("accept") then return end
     if not m.case then
         host.act("take", pick)
-        pick = 1
+        pick, first = 1, 1
     elseif pick == 1 then
         host.act("gps")
         App.close()

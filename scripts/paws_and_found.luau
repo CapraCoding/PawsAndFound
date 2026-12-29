@@ -1,5 +1,5 @@
 --!nonstrict
--- Paws & Found v0.8.1 - find the pets people lost
+-- Paws & Found v0.9.0 - find the pets people lost
 -- Requires: VISE 0.9.8+ with vise-luau.asi, game build 1.0.2.1
 --
 --   Phone                the "Paws & Found" app on the home screen
@@ -9,7 +9,7 @@
 -- the area on the map -> call the pet -> walk (or drive) it back -> get paid.
 -- Nothing here touches story progress. Everything spawned is removed at the end.
 
-local VERSION = "0.8.1"
+local VERSION = "0.9.0"
 local TAG = "Paws & Found"
 
 ---------------------------------------------------------------------------
@@ -18,7 +18,9 @@ local TAG = "Paws & Found"
 local KEY_USE = "E"
 -- "auto" follows the game; or en, pt, es, es_mx, fr, de, it, pl, ru, ja, ko, zh_cn, zh_tw
 local LANGUAGE = "auto"
-local OWNER_MIN, OWNER_MAX = 120, 260 -- metres from you to the owner (further if nothing is there)
+-- metres from you to the owner (further if nothing is there): the choices of the
+-- app's profile page, the first one until you pick another
+local RANGES = { { 120, 300 }, { 300, 800 }, { 800, 1600 }, { 1600, 3200 }, { 3200, 6000 }, { 120, 6000 } }
 local PET_MIN, PET_MAX = 130, 240     -- metres from the owner to the pet
 local AREA_RADIUS = 95                -- search circle on the map
 local USE_DIST = 3.2                  -- how close you must be to call / return
@@ -115,15 +117,24 @@ end
 ---------------------------------------------------------------------------
 -- Pets and owners (model hashes from the VISE menu ped catalogue)
 ---------------------------------------------------------------------------
-local MALE = { "Thor", "Bob", "Max", "Simba", "Tobby", "Fred", "Paçoca", "Bidu" }
-local FEMALE = { "Luna", "Mel", "Nina", "Amora", "Lola", "Pipoca", "Belinha", "Maya" }
-local CATS = { "Simba", "Frajola", "Tom", "Mingau", "Romeu", "Garfield", "Chico", "Salem" }
-local HENS = { "Pintada", "Gertrudes", "Cocota", "Filomena", "Carijó" }
-local ROOSTERS = { "Garnizé", "Galileu", "Chico", "Frederico" }
+local MALE = { "Chewbarka", "Sherlock Bones", "Indiana Bones", "Al Pawcino", "Woofgang", "Bark Twain", "Caramelo", "Bob" }
+local FEMALE = { "Mary Puppins", "Pup Tart", "Bella Barka", "Pawdrey", "Bark Simpson", "Paçoca", "Pipoca", "Mel" }
+local CATS = { "Chairman Meow", "Cat Damon", "Leo DiCatprio", "Pablo Purrcasso", "Meowzart", "Catzilla", "notGarfield", "Mingau" }
+local HENS = { "Hen Solo", "Yolko Ono", "Princess Laya", "Attila the Hen", "Mary Peckins", "Omeletta", "Gertrudes" }
+local ROOSTERS = { "Donald notDuck", "Cluck Norris", "Russell Crow", "Cocky Balboa", "Gregory Peck", "notNugget" }
+local IGUANAS = { "Lizard of Oz", "Godzilla Jr.", "Liz Ard", "notDragon", "Iguana Jones", "Juma" }
+local RABBITS = { "Bugs notBunny", "Hare Potter", "Usain Hop", "Jack Hopper", "Bun Jovi", "Not a Hat Trick" }
+local RACCOONS = { "Bin Diesel", "Robin Food", "Trash Gordon", "Dumpster Dan", "notRocket", "Wasn't Me" }
+local GATORS = { "notHandbag", "Snappy Meal", "Allie Gator", "Jaws Clooney", "Chompsky", "Tick-Tock" }
+local BIGCATS = { "Hello notKitty", "Just a Kitty", "Catastrophe", "Fluffy", "Tiny", "Mike Tigerson" }
+local BEARS = { "Bear Pitt", "notWinnie", "Yogi notBear", "Teddy Bearson", "Bearnard", "Mel" }
 
-local KINDS = {
+-- pay and xp: for a request close by. level: when the kind joins the requests (1
+-- if missing). flees: how many times it runs; scare: "run" when you come running,
+-- "near" when you come close. big: more room around it. wild: see calm().
+local KINDS: { [string]: any } = {
     dog = {
-        pay = 200, flees = 0, stat = "dogs", intro = "intro_dog",
+        pay = 200, xp = 20, flees = 0, stat = "dogs", intro = "intro_dog", intro2 = "joke_dog",
         list = {
             { h = "0x90672F82474E460F", pic = "labrador", names = MALE },   -- Labrador
             { h = "0x1CFE14F55D98CE23", pic = "shepherd", names = MALE },   -- German Shepherd
@@ -135,13 +146,13 @@ local KINDS = {
         },
     },
     cat = {
-        pay = 300, flees = 1, stat = "cats", intro = "intro_cat",
+        pay = 300, xp = 20, flees = 1, scare = "run", stat = "cats", intro = "intro_cat", intro2 = "joke_cat",
         list = {
             { h = "0xE69175F200B551C1", pic = "cat", names = CATS }, -- American Shorthair
         },
     },
     chicken = {
-        pay = 350, flees = 2, stat = "chickens", intro = "intro_hen",
+        pay = 350, xp = 20, flees = 2, scare = "near", stat = "chickens", intro = "intro_hen", intro2 = "joke_hen",
         list = {
             { h = "0xD4B6BD5542F359A2", pic = "hen_white", names = HENS },         -- Leghorn
             { h = "0x389F3B73FB0A0D87", pic = "hen_red", names = HENS },         -- Cubalaya
@@ -149,8 +160,58 @@ local KINDS = {
             { h = "0x502A0DAC6F986643", pic = "rooster_red", names = ROOSTERS }, -- Cubalaya
         },
     },
+    iguana = {
+        level = 3, pay = 500, xp = 30, flees = 0, stat = "others", intro = "intro_iguana", intro2 = "joke_iguana",
+        list = {
+            { h = "0xF5AFAB9D3DC3D199", pic = "iguana", names = IGUANAS }, -- Green Iguana, three of them
+            { h = "0x6C1530B04FACC889", pic = "iguana", names = IGUANAS },
+            { h = "0x6DE86F7C80E4767B", pic = "iguana", names = IGUANAS },
+        },
+    },
+    rabbit = {
+        level = 3, pay = 550, xp = 30, flees = 2, scare = "near", stat = "others", intro = "intro_rabbit", intro2 = "joke_rabbit",
+        list = {
+            { h = "0x11407CE84A6C4684", pic = "rabbit", names = RABBITS }, -- Eastern Cottontail
+            { h = "0x006B6DFC5EEB3E19", pic = "rabbit", names = RABBITS }, -- Marsh Rabbit
+        },
+    },
+    raccoon = {
+        level = 3, pay = 600, xp = 35, flees = 1, scare = "run", stat = "others", intro = "intro_raccoon", intro2 = "joke_raccoon",
+        list = {
+            { h = "0xFB70E5F41A8EB361", pic = "raccoon", names = RACCOONS }, -- Northern Raccoon
+            { h = "0xE63EE319C8A9EFB1", pic = "raccoon", names = RACCOONS },
+        },
+    },
+    gator = {
+        level = 6, pay = 1000, xp = 45, flees = 0, big = true, wild = true, stat = "others", intro = "intro_gator", intro2 = "joke_gator",
+        list = {
+            { h = "0xD824844D21A18524", pic = "gator", names = GATORS }, -- American Alligator
+            { h = "0x2BAC3FDB15AB81A9", pic = "gator", names = GATORS },
+            { h = "0x4F1EA219DAA1FD01", pic = "croc", names = GATORS }, -- American Crocodile
+            { h = "0xB6F798137791350D", pic = "croc", names = GATORS },
+        },
+    },
+    bigcat = {
+        level = 6, pay = 1200, xp = 50, flees = 0, big = true, wild = true, stat = "others", intro = "intro_bigcat", intro2 = "joke_bigcat",
+        list = {
+            { h = "0xE7F7F58DC54686D9", pic = "tiger", names = BIGCATS }, -- Bengal Tiger
+            { h = "0xC6E7E49266B1EE9F", pic = "panther", names = BIGCATS }, -- Black Panther
+        },
+    },
+    bear = {
+        level = 10, pay = 2000, xp = 70, flees = 0, big = true, wild = true, stat = "others", intro = "intro_bear", intro2 = "joke_bear",
+        list = {
+            { h = "0x77DC3510037DCE9B", pic = "bear", names = BEARS }, -- American Black Bear
+        },
+    },
+    alien = {
+        level = 20, pay = 5000, xp = 100, flees = 0, secret = true, stat = "others", intro = "intro_alien", intro2 = "intro_alien2",
+        list = {
+            { h = "0x193DE05CAD8D5822", pic = "alien", names = { "Luisa Mell" } },
+        },
+    },
 }
-local ORDER = { "dog", "cat", "chicken" }
+local ORDER = { "dog", "cat", "chicken", "iguana", "rabbit", "raccoon", "gator", "bigcat", "bear", "alien" }
 
 local MEN = { "Marcos", "André", "Davi", "Otis", "Jerome", "Malik", "Samuel", "Leon" }
 local WOMEN = { "Tereza", "Denise", "Keisha", "Rosa", "Nadia", "Simone", "Angela", "Joyce" }
@@ -178,9 +239,18 @@ local function add_saved(key: string, n: number)
     pcall(vise.storage.set, key, v)
 end
 
--- One level every 5 rescues, up to 10. Each level adds $50 to every reward.
+-- Experience: 20 for a common pet close by, more for rarer animals and farther
+-- requests. Versions before 0.9.0 counted rescues (a level every 5); a save from
+-- them starts with the experience of those rescues, so the level stays the same.
+local TOP_LEVEL, XP_LEVEL = 20, 100
+local function xp(): number
+    local ok, v = pcall(vise.storage.get, "xp")
+    return if ok and type(v) == "number" then v else saved("total") * 20
+end
+
+-- Each level adds $50 to every reward.
 local function level(): number
-    return math.min(10, 1 + saved("total") // 5)
+    return math.min(TOP_LEVEL, 1 + xp() // XP_LEVEL)
 end
 
 ---------------------------------------------------------------------------
@@ -288,6 +358,16 @@ local function follow(ped, target, gap: number)
         ped, target, 0.8, -gap, 0.0, 3.0, -1, 1.5, true, false, true, false, false)
 end
 
+-- For the animals that would hunt: the player's own group, so neither side sees
+-- an enemy, and no reactions of their own, only the tasks given here.
+local PLAYER_GROUP, KEEP_GROUP = 0x6F0783F5, 31
+local function calm(ped)
+    step("calm animal")
+    pcall(call, "PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS", "h,b->", ped, true)
+    pcall(call, "PED::SET_PED_RELATIONSHIP_GROUP_HASH", "h,u32->", ped, PLAYER_GROUP)
+    pcall(call, "PED::SET_PED_CONFIG_FLAG", "h,i32,b->", ped, KEEP_GROUP, true)
+end
+
 local function move(ped, x: number, y: number, z: number)
     pcall(call, "ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", ped, x, y, z, false, false, false, 0.0)
 end
@@ -321,7 +401,7 @@ end
 -- the game's height map also gives heights over the sea, so random points ended
 -- up in the water. Widens the search until something is found.
 local function place_near(cx: number, cy: number, rmin: number, rmax: number, ax: number?, ay: number?): any
-    for _, ring in { { rmin, rmax }, { rmin * 0.6, 450 }, { 60, 900 }, { 60, 2500 } } do
+    for _, ring in { { rmin, rmax }, { rmin * 0.6, math.max(450, rmax * 1.3) }, { 60, math.max(900, rmax * 1.6) }, { 60, math.max(2500, rmax * 2) } } do
         local found = {}
         for i = 1, #PLACES - 2, 3 do
             local x, y = PLACES[i], PLACES[i + 1]
@@ -466,13 +546,14 @@ local function drop_prompt(slot)
 end
 
 local function use(slot, text: string, dist: number): boolean
-    if dist > USE_DIST + 1 or not exists(slot.ped) then
+    local reach = USE_DIST + (if slot.big then 1.4 else 0)
+    if dist > reach + 1 or not exists(slot.ped) then
         drop_prompt(slot)
         return false
     end
     if slot.prompt and (slot.prompt_text ~= text or not Prompt.exists(slot.prompt)) then drop_prompt(slot) end
     -- a prompt already on screen keeps working until it goes away
-    if dist > USE_DIST and not slot.prompt then return false end
+    if dist > reach and not slot.prompt then return false end
     if not slot.prompt and clock - (slot.prompt_at or -10) > 2 then
         slot.prompt_at = clock
         step("button prompt")
@@ -687,21 +768,99 @@ end
 
 local function pick(list) return list[math.random(#list)] end
 
+-- Models this game doesn't have are left out; asked once each.
+local has_model: { [string]: boolean } = {}
+local function usable(k): { any }
+    local out = {}
+    for _, m in k.list do
+        if has_model[m.h] == nil then
+            local ok, v = pcall(call, "STREAMING::IS_MODEL_VALID", "u64->b", m.h)
+            has_model[m.h] = not ok or v ~= false
+            if not has_model[m.h] then log("this game has no model " .. m.h .. " (" .. m.pic .. ")") end
+        end
+        if has_model[m.h] then table.insert(out, m) end
+    end
+    return out
+end
+
+local function range(): any
+    return RANGES[math.clamp(saved("range") // 1, 1, #RANGES)]
+end
+
+-- Where a request takes place, from where the player is now.
+local function set_place(o, px: number?, py: number?)
+    o.at, o.pet_at, o.dist = nil, nil, 0
+    if not px or not py then return end
+    local r = range()
+    local a = place_near(px, py, r[1], r[2])
+    local b = a and place_near(a.x, a.y, PET_MIN, PET_MAX, a.x, a.y)
+    if a and b then
+        o.at, o.pet_at, o.dist = a, b, WorldNav.dist2d(px, py, a.x, a.y)
+    end
+end
+
+local function set_places()
+    local me = player()
+    local px, py
+    if me then px, py = coords(me) end
+    for _, o in offers do set_place(o, px, py) end
+end
+
+-- 3 requests, then 5, 7 and 9 from levels 3, 6 and 10 on. Each list mixes all the
+-- unlocked kinds, with at least one from every level that unlocked something.
 local function make_offers()
-    offers = {}
+    local lv = level()
+    local want = if lv >= 10 then 9 elseif lv >= 6 then 7 elseif lv >= 3 then 5 else 3
+    local list, of_level, secret = {}, {}, nil
     for _, id in ORDER do
         local k = KINDS[id]
-        local m = pick(k.list)
+        local need = k.level or 1
+        if lv >= need and #usable(k) > 0 then
+            if k.secret then
+                -- always there until the first time, then now and then
+                if saved("secret") == 0 or math.random(4) == 1 then secret = k end
+            else
+                table.insert(list, k)
+                of_level[need] = (of_level[need] or 0) + 1
+            end
+        end
+    end
+    local kinds = #list
+    while #list > want do
+        local i = math.random(#list)
+        local need = list[i].level or 1
+        if of_level[need] > 1 then
+            of_level[need] -= 1
+            table.remove(list, i)
+        end
+    end
+    while kinds > 0 and #list < want do table.insert(list, list[math.random(kinds)]) end
+    if lv >= 3 then
+        for i = #list, 2, -1 do
+            local j = math.random(i)
+            list[i], list[j] = list[j], list[i]
+        end
+    end
+    if secret then table.insert(list, math.random(#list + 1), secret) end
+    offers = {}
+    for _, k in list do
+        local m = pick(usable(k))
         local o = pick(OWNERS)
         table.insert(offers, {
             kind = k, model = m.h, pic = m.pic, name = pick(m.names),
             owner = { model = o.h, pic = o.pic, name = pick(o.names) },
         })
     end
+    set_places()
 end
 
+-- Past 300 m, every 100 m more to the owner is worth $20, and every 250 m one point.
 local function pay_of(o): number
-    return o.kind.pay + (level() - 1) * 50
+    return o.kind.pay + (level() - 1) * 50 + math.max(0, o.dist - 300) // 100 * 20
+end
+
+local function xp_of(o): number
+    return o.kind.xp + math.min(20, math.max(0, o.dist - 300) // 250)
 end
 
 local function start(o)
@@ -711,21 +870,24 @@ local function start(o)
     if me then px, py, pz = coords(me) end
     if not px then say(tr("no_ped")) return end
     if vise.native.resolve("VISE::_CREATE_PED") == nil then say(tr("no_vise")) return end
-    local a = place_near(px, py, OWNER_MIN, OWNER_MAX)
-    local b = a and place_near(a.x, a.y, PET_MIN, PET_MAX, a.x, a.y)
+    if not o.at then set_place(o, px, py) end
+    local a, b = o.at, o.pet_at
     if not a or not b then say(tr("no_spot")) return end
+    local far = WorldNav.dist2d(px, py, a.x, a.y)
     finish()
     case = {
-        stage = "owner", name = o.name, kind = o.kind, pay = pay_of(o), flees = o.kind.flees,
+        stage = "owner", name = o.name, kind = o.kind, pay = pay_of(o), xp = xp_of(o), flees = o.kind.flees,
         pic = o.pic, person = o.owner, accepted = clock,
         -- a fair time for each part, from the distances on the map
-        par_talk = 60 + WorldNav.dist2d(px, py, a.x, a.y) / 5,
+        -- (nobody walks the long ones, so past 400 m it is the pace of a drive)
+        par_talk = 60 + math.min(far, 400) / 5 + math.max(0, far - 400) / 12,
         par_back = 130 + WorldNav.dist2d(a.x, a.y, b.x, b.y) * 2 / 3 + o.kind.flees * 25,
-        owner = { model = o.owner.model, spot = a, spread = 5 }, pet = { model = o.model, spot = b, spread = 18 },
+        owner = { model = o.owner.model, spot = a, spread = 5 }, pet = { model = o.model, spot = b, spread = 18, big = o.kind.big },
     }
     offers = nil
     say(tr("accepted", o.name))
     log(string.format("rescue started: %s, owner (%.0f, %.0f), pet (%.0f, %.0f)", o.name, a.x, a.y, b.x, b.y))
+    log(string.format("%s, %.0f m away, $%d, %d XP", o.pic, far, case.pay, case.xp))
     map_point(a)
     step("rescue on the map")
 end
@@ -819,10 +981,11 @@ local function length(s: number): string
 end
 
 local function review_text(r): string
-    local set = if r.score >= 4.5 then "great" elseif r.score >= 3.5 then "good"
+    local set = if r.pic == "alien" then "alien" elseif r.score >= 4.5 then "great" elseif r.score >= 3.5 then "good"
         elseif r.score >= 2.5 then "fair_" .. (r.slow or "back") else "poor_" .. (r.slow or "back")
     local list = (TEXT[LANG].reviews or TEXT.en.reviews)[set] or TEXT.en.reviews.good
-    return (string.gsub(list[((r.line or 1) - 1) % #list + 1], "{pet}", (r.pet :: string)))
+    local line = string.gsub(list[((r.line or 1) - 1) % #list + 1], "{pet}", (r.pet :: string))
+    return (string.gsub(line, "{stars}", if r.score % 1 == 0 then string.format("%d", r.score) else points(r.score)))
 end
 
 local function show_reviews(): any
@@ -855,7 +1018,9 @@ local function reward()
     step("reward")
     local paid = pay_player(c.pay)
     local before = level()
+    pcall(vise.storage.set, "xp", xp() + c.xp) -- before the total, which old saves count from
     add_saved("total", 1)
+    if c.kind.secret then add_saved("secret", 1) end
     add_saved(c.kind.stat, 1)
     if paid then add_saved("earned", c.pay) end
     local score = add_review(c)
@@ -873,12 +1038,29 @@ local function reward()
     local line = if paid then tr(if paid == "bank" then "done_bank" else "done", c.name, c.pay) else tr("done_nocash", c.name)
     log(said_as[line] or line)
     local shown = objective_for(line, 11000)
-    say_in(0.3, tr("thanks1", c.name), 4500)
+    say_in(0.3, if c.kind.secret and TEXT[LANG].thanks_alien then tr("thanks_alien") else tr("thanks1", c.name), 4500)
     say_in(5, tr("thanks2"), 5000)
     if not shown then say_in(10.2, line, 5000) end
     local later = if shown then 10.2 else 15.4
     say_in(later, tr("reviewed", c.person.name, points(score)), 5000)
-    if level() > before then say_in(later + 5.2, tr("rank", level()), 6000) end
+    local lv = level()
+    log(string.format("+%d XP: %d, level %d", c.xp, xp(), lv))
+    if lv > before then
+        say_in(later + 5.2, tr("rank", lv), 6000)
+        local names = {}
+        for _, id in ORDER do
+            local k = KINDS[id]
+            local need = k.level or 1
+            if need > before and need <= lv and not k.secret then
+                for _, m in usable(k) do
+                    local n = tr(m.pic)
+                    if not table.find(names, n) then table.insert(names, n) end
+                end
+            end
+        end
+        if #names > 0 then say_in(later + 11.4, tr("unlocked", table.concat(names, ", ")), 7000) end
+        if before < TOP_LEVEL and lv >= TOP_LEVEL then say_in(later + 11.4, tr("unlock_secret"), 7000) end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -916,6 +1098,8 @@ local function wander(p)
     })
 end
 
+local function gap_of(c): number return if c.kind.big then 2.6 else 1.5 end
+
 local function tick_search(c, me, px, py, pz, speed)
     local p = c.pet
     if p.ped and not exists(p.ped) then p.ped = nil; drop_prompt(p) end
@@ -930,7 +1114,10 @@ local function tick_search(c, me, px, py, pz, speed)
         -- out of the loaded world: put it back if it fell through
         if z < p.spot.z - 25 then place(p.ped, p.spot.x, p.spot.y, p.spot.z, p.spot.x, p.spot.y) end
     elseif d < PET_SHOW and settle(p, d) then
-        make(p, "pet", c.name, math.random() * 6.2, function() wander(p) end)
+        make(p, "pet", c.name, math.random() * 6.2, function(ped)
+            if c.kind.wild then calm(ped) end
+            wander(p)
+        end)
     end
 
     -- hot and cold, once a second so the line doesn't flicker
@@ -949,7 +1136,8 @@ local function tick_search(c, me, px, py, pz, speed)
         p.fleeing = nil
         step("pet follows")
         NpcDirector.clear_tasks(p.ped)
-        follow(p.ped, me, 1.5)
+        if c.kind.wild then calm(p.ped) end
+        follow(p.ped, me, gap_of(c))
         p.followed = clock
         say(tr("found", c.name))
         map_point(c.owner.spot)
@@ -964,7 +1152,7 @@ local function tick_search(c, me, px, py, pz, speed)
             wander(p)
         end
     elseif c.flees > 0 then
-        local cat = c.kind == KINDS.cat
+        local cat = c.kind.scare == "run"
         if (cat and d3 < 9 and speed > 2.6) or (not cat and d3 < 6) then
             c.flees -= 1
             p.fleeing = clock + (if cat then 4 else 5)
@@ -1019,7 +1207,8 @@ local function tick_return(c, me, px, py, pz, dt)
             if clock >= (p.retry or 0) then log("the game removed the pet: making another, its coat may differ") end
         end
         make(p, "pet", c.name, if okh then h else 0, function(ped)
-            follow(ped, me, 1.5)
+            if c.kind.wild then calm(ped) end
+            follow(ped, me, gap_of(c))
             p.followed = clock
         end)
         return false
@@ -1029,7 +1218,7 @@ local function tick_return(c, me, px, py, pz, dt)
         p.hidden = nil
         place(p.ped, bx, by, pz, px, py)
         pcall(call, "ENTITY::SET_ENTITY_VISIBLE", "h,b->", p.ped, true)
-        follow(p.ped, me, 1.5)
+        follow(p.ped, me, gap_of(c))
         p.followed = clock
         return false
     end
@@ -1052,10 +1241,10 @@ local function tick_return(c, me, px, py, pz, dt)
         end
         log(string.format("pet brought back from %.0f m%s", d, if stuck then ", it was stuck" else ""))
         place(p.ped, to.x, to.y, to.z, to.x, to.y)
-        follow(p.ped, me, 1.5)
+        follow(p.ped, me, gap_of(c))
         p.followed, p.at = clock, nil
     elseif d > 5 and clock - (p.followed or 0) > 4 then
-        follow(p.ped, me, 1.5)
+        follow(p.ped, me, gap_of(c))
         p.followed = clock
     end
     return d < 25
@@ -1095,6 +1284,7 @@ local function tick_case(dt)
             make_area(c)
             map_area(c)
             say(tr(c.kind.intro, c.name), 8000)
+            if c.kind.intro2 then say_in(8.2, tr(c.kind.intro2), 9000) end
         end
     elseif c.stage == "search" then
         tick_search(c, me, px, py, pz, c.speed or 0)
@@ -1132,39 +1322,58 @@ local BREED = { hen_white = "hen", hen_red = "hen", rooster_white = "rooster", r
 local function app_model()
     if not case and not offers then make_offers() end
     local name = if case then case.name else ""
-    local total, lv = saved("total"), level()
+    local lv = level()
+    local r = range()
     local avg = average()
     local m: any = {
         words = {
             title = tr("app"), tabs = { tr("tab_pets"), tr("tab_past"), tr("tab_me") }, pick = tr("app_pick"),
             steps = { tr("step1", if case then case.person.name else ""), tr("step2", name), tr("step3", name) },
             gps = tr("app_gps"), quit = tr("app_quit"), sure = tr("app_sure"), faster = tr("faster"),
-            hint = tr("hint"), hint_read = tr("hint_read"), hint_back = tr("hint_back"), hint_close = tr("hint_close"),
+            hint = tr("hint"), hint_read = tr("hint_read"), hint_back = tr("hint_back"), hint_close = tr("hint_close"), hint_set = tr("hint_set"),
             empty = tr("no_reviews"), average = if avg then tr("average", points(avg)) else "",
         },
         offers = {},
         history = show_reviews(),
         me = {
             level = tr("level", lv),
-            progress = if lv >= 10 then 1 else (total % 5) / 5,
-            next = if lv >= 10 then tr("top") else tr("next", 5 - total % 5, lv + 1),
+            progress = if lv >= TOP_LEVEL then 1 else xp() % XP_LEVEL / XP_LEVEL,
+            next = if lv >= TOP_LEVEL then tr("top") else tr("next", XP_LEVEL - xp() % XP_LEVEL, lv + 1),
+            setting = {
+                label = tr("distance"), note = tr("far_pays"),
+                value = if r[2] < 1000 then string.format("%d-%d m", r[1], r[2])
+                    else points(r[1] / 1000) .. "-" .. points(r[2] / 1000) .. " km",
+            },
             rows = {
                 { label = tr("rating"), value = if avg then points(avg) else "-" },
                 { label = tr("dogs"), value = tostring(saved("dogs")) },
                 { label = tr("cats"), value = tostring(saved("cats")) },
                 { label = tr("chickens"), value = tostring(saved("chickens")) },
+                { label = tr("others"), value = tostring(saved("others")) },
                 { label = tr("earned"), value = string.format("$%d", saved("earned")), money = true },
             },
         },
     }
     if case then
+        local hidden = case.kind.secret and case.stage ~= "return"
         m.case = {
-            pic = case.pic, name = name, owner = case.person.name, owner_pic = case.person.pic,
-            pay = "$" .. case.pay, step = STEP[case.stage],
+            -- a secret one keeps its picture and reward to itself until you find it
+            pic = if hidden then "?" else case.pic, name = name, owner = case.person.name, owner_pic = case.person.pic,
+            pay = if hidden then "$???" else "$" .. case.pay, step = STEP[case.stage],
         }
     else
         for _, o in offers do
-            table.insert(m.offers, { pic = o.pic, name = o.name, breed = tr(BREED[o.pic] or o.pic), owner = o.owner.name, pay = "$" .. pay_of(o) })
+            local far = if not o.at then "" elseif o.dist < 1000 then string.format("%d m", o.dist // 10 * 10)
+                else points(o.dist / 1000) .. " km"
+            if o.kind.secret then -- only the name and how far
+                table.insert(m.offers, { pic = "?", name = o.name, breed = far, owner = "", pay = "", xp = "" })
+                continue
+            end
+            if far ~= "" then far = ", " .. far end
+            table.insert(m.offers, {
+                pic = o.pic, name = o.name, breed = tr(BREED[o.pic] or o.pic), owner = o.owner.name .. far,
+                pay = "$" .. pay_of(o), xp = "+" .. xp_of(o) .. " XP",
+            })
         end
     end
     return m
@@ -1177,6 +1386,10 @@ App.setup({
         return tr("app")
     end,
     model = app_model,
+    -- distances count from where the app is opened
+    opened = function()
+        if offers and not case then set_places() end
+    end,
     log = log,
     say = function(key) say(tr(key), 9000) end,
     get = function(key)
@@ -1188,6 +1401,11 @@ App.setup({
         if what == "take" and offers and offers[i] then
             detect_lang()
             start(offers[i])
+        elseif what == "range" then
+            local n = math.clamp(saved("range") // 1, 1, #RANGES) % #RANGES + 1
+            pcall(vise.storage.set, "range", n)
+            log(string.format("request distance: %d to %d m", RANGES[n][1], RANGES[n][2]))
+            if offers then set_places() end
         elseif what == "gps" then
             map_now()
         elseif what == "quit" then

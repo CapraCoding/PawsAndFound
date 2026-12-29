@@ -4,11 +4,16 @@
 ---
 ☕ **[BUY ME A COFFEE](https://buymeacoffee.com/marcelohcoe)**
 
+<<<<<<< Updated upstream
 You can buy me a coffee to support and keep developing GTA VI Story Mode. Remember, the mod is free and will always remain free!
 ---
+=======
+**Paws & Found** - Find lost pets around Leonida and bring them home.
+
+>>>>>>> Stashed changes
 **English** | [Português](#português)
 
-Paws & Found adds a lost pet app to your in-game phone in GTA VI. Pick a request, meet the owner, search the area and bring their dog, cat or chicken back home for a reward.
+Paws & Found adds a lost pet app to your in-game phone in GTA VI. Pick a request, meet the owner, search the area and bring their animal back home for a reward. It starts with dogs, cats and chickens, and gets wilder as you level up.
 
 **[Download the latest version](../../releases/latest)**
 
@@ -25,9 +30,11 @@ Paws & Found adds a lost pet app to your in-game phone in GTA VI. Pick a request
 ## Features
 
 - A real app on the in-game phone, drawn on the phone's own screen, with three tabs: **Requests**, **Reviews** and **Profile**.
-- Dogs, cats and chickens, each with its own behavior and reward.
+- Dogs, cats and chickens from the start. Iguanas, rabbits, raccoons, alligators, crocodiles, big cats and bears join as you level up.
+- A list of requests that grows from 3 to 9 with your level.
+- You choose how far away the requests are. The farther, the bigger the reward.
 - Owners who rate you from 1 to 5 stars and leave a message, with their picture and the pet's.
-- Levels that raise the reward.
+- Experience and levels that raise the reward.
 - Pets that follow you on foot, run along with your motorcycle, bicycle or scooter, and ride inside other vehicles.
 - 13 languages, following the language of your game.
 - Made for story mode and kept out of its way: a rescue is cancelled if a mission starts.
@@ -63,7 +70,7 @@ your launcher folder
    └─ paws_found_ui
 ```
 
-**Update:** copy the new `scripts` folder over the old one and replace the Paws & Found files. Your level and reviews are kept.
+**Update:** delete `scripts/paws_found_ui`, copy the new `scripts` folder over the old one and replace the Paws & Found files. Your level and reviews are kept.
 
 **Uninstall:** delete `scripts/paws_and_found.luau`, the `scripts/lib/paws_found_*.luau` files and the `scripts/paws_found_ui` folder.
 
@@ -87,19 +94,27 @@ The analog stick does nothing in the app.
 
 ## How a rescue works
 
-1. **Pick a request.** The **Requests** tab shows three lost pets, with the owner and the reward.
+1. **Pick a request.** The **Requests** tab shows the lost pets, with the owner, the distance, the money and the experience (XP). There are 3 requests at first, 5 from level 3, 7 from level 6 and 9 from level 10, mixing every kind you have unlocked.
 2. **Meet the owner.** Follow the marker on your map and talk to them.
 3. **Search the area.** A circle appears on the map, and the text on screen tells you if you are getting closer.
 4. **Call the pet.** Get close and use the prompt. Each kind reacts in its own way:
 
-   | Pet | Base reward | What to expect |
-   |---|---|---|
-   | Dog | $200 | Comes when you call |
-   | Cat | $300 | Runs away if you rush at it, so walk |
-   | Hen or rooster | $350 | Bolts up to twice, so chase it |
+   | Pet | From level | Base reward | XP | What to expect |
+   |---|:---:|---|---|---|
+   | Dog | 1 | $200 | 20 | Comes when you call |
+   | Cat | 1 | $300 | 20 | Runs away if you rush at it, so walk |
+   | Hen or rooster | 1 | $350 | 20 | Bolts up to twice, so chase it |
+   | Iguana | 3 | $500 | 30 | Comes when you call |
+   | Rabbit | 3 | $550 | 30 | Bolts up to twice, so chase it |
+   | Raccoon | 3 | $600 | 35 | Runs away if you rush at it, so walk |
+   | Alligator or crocodile | 6 | $1000 | 45 | Tame, and attacks nobody |
+   | Tiger or black panther | 6 | $1200 | 50 | Tame, and attacks nobody |
+   | Black bear | 10 | $2000 | 70 | Tame, and attacks nobody |
 
 5. **Take it home.** The pet follows you back to the owner. If it falls behind or gets stuck, it is brought back to you.
 6. **Get paid.** The money goes to BuckMe if you have a balance there, and to your wallet if you don't.
+
+**Distance:** in the **Profile** tab, select changes how far away the owners are: 120-300 m, 300-800 m, 0.8-1.6 km, 1.6-3.2 km, 3.2-6 km, or anything from 120 m to 6 km. Past 300 m, every 100 m adds $20 to the reward, and every 250 m adds 1 XP (up to 20).
 
 To drop a rescue, open the app and choose **Give up**. **Show on the map** marks the way again.
 
@@ -112,7 +127,7 @@ Every owner rates you from 1 to 5 stars. What counts is how long you took:
 
 The time you are allowed grows with the distance, and staying within it costs nothing. The **Reviews** tab keeps the last 30, and you can open each one to read the message and see your times.
 
-You go up a level every 5 rescues, up to level 10. Each level adds $50 to every reward. The **Profile** tab shows your level, your average score, the pets you rescued and what you earned.
+You go up a level every 100 XP, up to level 20. Each level adds $50 to every reward, and levels 3, 6 and 10 bring new animals and more requests. The **Profile** tab shows your level, the distance of the requests, your average score, the pets you rescued and what you earned.
 
 ## Languages
 
@@ -144,7 +159,7 @@ Found a bug or have an idea? Open an [issue](../../issues). For a bug, say what 
 
 ## Roadmap
 
-- [ ] New animals unlocked by level, with bigger rewards
+- [x] New animals unlocked by level, with bigger rewards
 - [ ] NPCs with pets you already know
 - [ ] Help the zoo find its lost animals
 - [ ] Style upgrades, such as clothes and vehicles
@@ -172,18 +187,22 @@ This is an unofficial fan project. It is not affiliated with or endorsed by Rock
 
 # Português
 
+**Paws & Found** - Encontre animais perdidos por Leonida e leve-os para casa.
+
 [English](#paws--found) | **Português**
 
-O Paws & Found coloca um app de animais perdidos no celular do jogo, no GTA VI. Escolha um pedido, encontre o dono, procure na área e leve o cachorro, gato ou galinha de volta para casa em troca de uma recompensa.
+O Paws & Found coloca um app de animais perdidos no celular do jogo, no GTA VI. Escolha um pedido, encontre o dono, procure na área e leve o animal de volta para casa em troca de uma recompensa. Começa com cachorros, gatos e galinhas, e fica mais selvagem conforme você sobe de nível.
 
 **[Baixar a versão mais recente](../../releases/latest)**
 
 ## O que tem no mod
 
 - Um app de verdade na tela do celular do jogo, com três abas: **Pedidos**, **Histórico** e **Perfil**.
-- Cachorros, gatos e galinhas, cada um com seu comportamento e sua recompensa.
+- Cachorros, gatos e galinhas desde o início. Iguanas, coelhos, guaxinins, jacarés, crocodilos, grandes felinos e ursos chegam conforme você sobe de nível.
+- Uma lista de pedidos que cresce de 3 para 9 com o seu nível.
+- Você escolhe a distância dos pedidos. Quanto mais longe, maior a recompensa.
 - Donos que dão de 1 a 5 estrelas e deixam uma mensagem, com a imagem deles e do animal.
-- Níveis que aumentam a recompensa.
+- Experiência e níveis que aumentam a recompensa.
 - Animais que seguem você a pé, correm atrás da sua moto, bicicleta ou scooter e vão dentro dos outros veículos.
 - 13 idiomas, seguindo o idioma do seu jogo.
 - Feito para o modo história, sem atrapalhar: o resgate é cancelado se uma missão começar.
@@ -206,7 +225,7 @@ O Paws & Found coloca um app de animais perdidos no celular do jogo, no GTA VI. 
 4. Se o Windows perguntar se quer substituir `world_nav.luau`, `npc_director.luau` ou `prompt_helpers.luau`, mantenha os que você já tem. São bibliotecas do VISE que outros mods podem usar.
 5. Abra o jogo.
 
-**Atualizar:** copie a pasta `scripts` nova por cima da antiga e substitua os arquivos do Paws & Found. Seu nível e suas avaliações continuam salvos.
+**Atualizar:** apague `scripts/paws_found_ui`, copie a pasta `scripts` nova por cima da antiga e substitua os arquivos do Paws & Found. Seu nível e suas avaliações continuam salvos.
 
 **Remover:** apague `scripts/paws_and_found.luau`, os arquivos `scripts/lib/paws_found_*.luau` e a pasta `scripts/paws_found_ui`.
 
@@ -230,19 +249,27 @@ O analógico não faz nada no app.
 
 ## Como funciona um resgate
 
-1. **Escolha um pedido.** A aba **Pedidos** mostra três animais perdidos, com o dono e a recompensa.
+1. **Escolha um pedido.** A aba **Pedidos** mostra os animais perdidos, com o dono, a distância, o dinheiro e a experiência (XP). São 3 pedidos no começo, 5 a partir do nível 3, 7 a partir do nível 6 e 9 a partir do nível 10, misturando todos os animais que você já liberou.
 2. **Encontre o dono.** Siga o marcador no mapa e converse.
 3. **Procure na área.** Um círculo aparece no mapa, e o texto na tela avisa se você está chegando perto.
 4. **Chame o animal.** Chegue perto e use o botão na tela. Cada um reage de um jeito:
 
-   | Animal | Recompensa inicial | O que esperar |
-   |---|---|---|
-   | Cachorro | $200 | Vem quando você chama |
-   | Gato | $300 | Foge se você chegar correndo, então vá andando |
-   | Galinha ou galo | $350 | Dispara até duas vezes, então corra atrás |
+   | Animal | A partir do nível | Recompensa inicial | XP | O que esperar |
+   |---|:---:|---|---|---|
+   | Cachorro | 1 | $200 | 20 | Vem quando você chama |
+   | Gato | 1 | $300 | 20 | Foge se você chegar correndo, então vá andando |
+   | Galinha ou galo | 1 | $350 | 20 | Dispara até duas vezes, então corra atrás |
+   | Iguana | 3 | $500 | 30 | Vem quando você chama |
+   | Coelho | 3 | $550 | 30 | Dispara até duas vezes, então corra atrás |
+   | Guaxinim | 3 | $600 | 35 | Foge se você chegar correndo, então vá andando |
+   | Jacaré ou crocodilo | 6 | $1000 | 45 | Manso, não ataca ninguém |
+   | Tigre ou pantera-negra | 6 | $1200 | 50 | Manso, não ataca ninguém |
+   | Urso-negro | 10 | $2000 | 70 | Manso, não ataca ninguém |
 
 5. **Leve para casa.** O animal segue você até o dono. Se ficar para trás ou preso, ele é trazido de volta para perto.
 6. **Receba.** O dinheiro vai para a BuckMe se você tiver saldo lá, ou para a carteira se não tiver.
+
+**Distância:** na aba **Perfil**, o botão de escolher muda a distância até os donos: 120-300 m, 300-800 m, 0,8-1,6 km, 1,6-3,2 km, 3,2-6 km, ou qualquer uma entre 120 m e 6 km. Depois dos 300 m, cada 100 m soma $20 à recompensa, e cada 250 m soma 1 XP (até 20).
 
 Para largar um resgate, abra o app e escolha **Desistir**. A opção **Marcar no mapa** mostra o caminho de novo.
 
@@ -255,7 +282,7 @@ Cada dono dá uma nota de 1 a 5 estrelas. O que conta é o tempo que você levou
 
 O tempo permitido aumenta com a distância, e ficar dentro dele não tira nada. A aba **Histórico** guarda as 30 últimas avaliações, e você pode abrir cada uma para ler a mensagem e ver seus tempos.
 
-Você sobe de nível a cada 5 resgates, até o nível 10. Cada nível soma $50 a todas as recompensas. A aba **Perfil** mostra seu nível, sua nota média, os animais resgatados e quanto você ganhou.
+Você sobe de nível a cada 100 XP, até o nível 20. Cada nível soma $50 a todas as recompensas, e os níveis 3, 6 e 10 trazem animais novos e mais pedidos. A aba **Perfil** mostra seu nível, a distância dos pedidos, sua nota média, os animais resgatados e quanto você ganhou.
 
 ## Idiomas
 
@@ -285,7 +312,7 @@ Achou um bug ou tem uma ideia? Abra uma [issue](../../issues). Se for um bug, co
 
 ## Próximos passos
 
-- [ ] Novos animais por nível, com maior recompensa
+- [x] Novos animais por nível, com maior recompensa
 - [ ] NPCs com animais já conhecidos
 - [ ] Ajudar o zoológico com animais perdidos
 - [ ] Melhorias de estilo, como roupas e veículos

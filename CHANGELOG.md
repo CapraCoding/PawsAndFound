@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0
+- New animals: iguanas, rabbits and raccoons from level 3, alligators, crocodiles, tigers and black panthers from level 6, and black bears from level 10. They pay more money and more experience.
+- Levels now count experience (XP) and go up to 20. Your level and progress from older versions are kept.
+- The list grows to 5, 7 and 9 requests at levels 3, 6 and 10, scrolls, and mixes every kind you have unlocked.
+- Choose how far away the requests are in the Profile tab. Farther requests pay more.
+- Funnier pet names, and a joke from the owner of each kind of pet and in some reviews.
+
 ## 0.8.1
 - Fixed the pet still disappearing on motorcycles, bicycles and scooters with some VISE versions.
 

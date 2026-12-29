@@ -79,8 +79,8 @@ def main() -> None:
             tile = Image.new("RGBA", (w, h), (255, 255, 255, 0))
             tile.putalpha(mask)
             sheet.paste(tile, (cx, cy))
-        sheet.save(ROOT / f"paws_found_ui/font_{name}.png", optimize=True)
-        out.append(f'    {name} = {{ file = "paws_found_ui/font_{name}.png", name = "paws_found_font_{name}", '
+        sheet.save(ROOT / f"paws_found_ui/font_{name}_v3.png", optimize=True)
+        out.append(f'    {name} = {{ file = "paws_found_ui/font_{name}_v3.png", name = "paws_found_font_{name}_v3", '
                    f"width = {WIDTH}, height = {sheet_h}, size = {SIZE}, faces = {{")
         for face, ascent, glyphs in faces:
             out.append(f"        {face} = {{ ascent = {ascent}, glyphs = {{")
