@@ -1,6 +1,10 @@
 <p align="center"><img src="scripts/paws_found_ui/icon_dark.png" width="112" alt="Paws & Found icon"></p>
 
 # Paws & Found
+---
+☕ **[BUY ME A COFFEE](https://buymeacoffee.com/marcelohcoe)**
+
+You can buy me a coffee to support and keep developing GTA VI Story Mode. Remember, the mod is free and will always remain free!
 
 **English** | [Português](#português)
 
