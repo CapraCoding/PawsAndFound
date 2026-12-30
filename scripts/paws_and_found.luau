@@ -1,5 +1,5 @@
 --!nonstrict
--- Paws & Found v0.9.0 - find the pets people lost
+-- Paws & Found v0.10.2 - find the pets people lost
 -- Requires: VISE 0.9.8+ with vise-luau.asi, game build 1.0.2.1
 --
 --   Phone                the "Paws & Found" app on the home screen
@@ -7,9 +7,12 @@
 --
 -- How a rescue goes: pick a lost pet in the app -> talk to the owner -> search
 -- the area on the map -> call the pet -> walk (or drive) it back -> get paid.
+-- Now and then it goes the other way round: a lost dog, cat or raccoon finds you
+-- and follows you, and the tag on its collar says where it lives.
+-- Owners who were happy send a photo with their pet hours later.
 -- Nothing here touches story progress. Everything spawned is removed at the end.
 
-local VERSION = "0.9.0"
+local VERSION = "0.10.2"
 local TAG = "Paws & Found"
 
 ---------------------------------------------------------------------------
@@ -23,6 +26,11 @@ local LANGUAGE = "auto"
 local RANGES = { { 120, 300 }, { 300, 800 }, { 800, 1600 }, { 1600, 3200 }, { 3200, 6000 }, { 120, 6000 } }
 local PET_MIN, PET_MAX = 130, 240     -- metres from the owner to the pet
 local AREA_RADIUS = 95                -- search circle on the map
+-- minutes of play between two lost pets that come to you by themselves, picked
+-- between the two numbers; { 0, 0 } turns them off
+local VISIT_MINUTES = { 25, 50 }
+-- hours of the game (2 minutes each) until a happy owner sends a photo
+local PHOTO_HOURS = { 10, 60 }
 local USE_DIST = 3.2                  -- how close you must be to call / return
 
 ---------------------------------------------------------------------------
@@ -30,6 +38,8 @@ local WorldNav = require("world_nav")
 local NpcDirector = require("npc_director")
 local Prompt = require("prompt_helpers")
 local App = require("paws_found_app")
+local Photo = require("paws_found_photo")
+local Look = require("paws_found_look")
 local TEXT = require("paws_found_text") :: any
 local LETTERS = require("paws_found_font_more") :: any
 local Draw = require("paws_found_draw") :: any
@@ -489,26 +499,30 @@ local blips = WorldNav.BlipTracker.new()
 local case: any = nil        -- the rescue going on
 local leaving: any = nil     -- owner and pet of the last one, until you walk away
 local offers: any = nil
+local visit: any = nil       -- a lost pet that came to you
+local quiet_until = 0.0
 local clock = 0.0
 local lang_seen: string? = nil
 local lang_at = 0.0
 
-local objective = { id = 0, text = nil, at = -100 }
+local objective: any = { id = 0, text = nil, at = -100, off = nil }
 
 local function clear_objective()
     if objective.id ~= 0 then
         pcall(call, "VISE::_CLEAR_OBJECTIVE", "u32->b", objective.id)
     end
-    objective.id, objective.text = 0, nil
+    objective.id, objective.text, objective.off = 0, nil, nil
 end
 
--- A line that takes itself down after ms.
+-- A line for a while. The game hides it by itself after ms, but keeps the words
+-- and goes on showing them on the map, so tick_speech clears them for good.
 local function objective_for(text: string, ms: number): boolean
     clear_objective()
     local b = buffer.create(#text + 1)
     buffer.writestring(b, 0, text)
     local ok, id = pcall(call, "VISE::_SHOW_OBJECTIVE", "buf,i32->u32", b, ms)
     objective.id = if ok and type(id) == "number" then id else 0
+    objective.off = clock + ms / 1000
     return objective.id ~= 0
 end
 
@@ -520,6 +534,7 @@ local function say_in(delay: number, msg: string, ms: number)
 end
 
 local function tick_speech()
+    if objective.off and clock >= objective.off then clear_objective() end
     while speech[1] and clock >= speech[1].at do
         local l = table.remove(speech, 1)
         say(l.msg, l.ms)
@@ -529,7 +544,7 @@ end
 local function set_objective(text: string)
     if objective.text == text and (objective.id ~= 0 or clock - objective.at < 10) then return end
     local changed = objective.text ~= text
-    objective.text, objective.at = text, clock
+    objective.text, objective.at, objective.off = text, clock, nil
     local b = buffer.create(#text + 1)
     buffer.writestring(b, 0, text)
     local ok, id = pcall(call, "VISE::_SHOW_OBJECTIVE", "buf,i32->u32", b, 0)
@@ -732,13 +747,12 @@ end
 
 local function map_now()
     if not case then return end
-    if case.stage == "search" then map_area(case) else map_point(case.owner.spot) end
+    if case.area then map_area(case) else map_point(case.owner.spot) end
 end
 
 -- The circle is not centred on the pet, so the middle isn't always the answer.
-local function make_area(c)
+local function make_area(c, s)
     local a, r = math.random() * math.pi * 2, math.random() * AREA_RADIUS * 0.6
-    local s = c.pet.spot
     c.area = { x = s.x + math.cos(a) * r, y = s.y + math.sin(a) * r, z = s.z }
 end
 
@@ -759,7 +773,7 @@ function finish()
             if slot.busy then watch_late(slot) end
         end
     end
-    case = nil
+    case, visit = nil, nil
     clear_objective()
     map_clear()
     cast:cleanup("delete")
@@ -956,11 +970,20 @@ local function add_review(c): number
     local score = score_of(talk, back, c.par_talk, c.par_back)
     local okt, at = pcall(function() return (vise :: any).time.now() end)
     local list = load_reviews()
+    local look, bad -- for the photo: the same person every time
+    if score >= 4 and exists(c.owner.ped) then
+        step("remember the owner's look")
+        look, bad = Look.read(c.owner.ped)
+        if not look then log("the owner's look can't be read: " .. tostring(bad)) end
+    end
     table.insert(list, 1, {
         owner = c.person.name, owner_pic = c.person.pic, pet = c.name, pic = c.pic, score = score,
+        model = c.pet.model, came = c.came, look = look,
         talk = math.floor(talk), back = math.floor(back), pay = c.pay, line = math.random(1, 60),
         slow = if talk / c.par_talk > back / c.par_back then "talk" else "back",
         at = if okt and type(at) == "number" then math.floor(at) else 0,
+        photo_at = if score >= 4 and okt and type(at) == "number"
+            then math.floor(at) + math.random(PHOTO_HOURS[1], PHOTO_HOURS[2]) * 120 else nil,
     })
     while #list > KEEP do table.remove(list) end
     shown_reviews = nil
@@ -994,11 +1017,11 @@ local function show_reviews(): any
     for _, r in load_reviews() do
         local okd, date = pcall(function() return (vise :: any).time.date(tr("date"), r.at) end)
         table.insert(shown_reviews, {
-            owner = r.owner, owner_pic = r.owner_pic, name = r.pet, pic = r.pic, score = r.score,
+            owner = r.owner, owner_pic = r.owner_pic, name = r.pet, pic = r.pic, score = r.score, photo = r.photo == true,
             score_text = tr("score", points(r.score)), review = review_text(r),
             date = if okd and type(date) == "string" and (r.at or 0) > 0 then date else "",
             facts = {
-                { tr("took_talk"), length(r.talk or 0) }, { tr("took_back"), length(r.back or 0) }, { tr("reward"), "$" .. (r.pay or 0) },
+                { tr("took_talk"), if r.came then "-" else length(r.talk or 0) }, { tr("took_back"), length(r.back or 0) }, { tr("reward"), "$" .. (r.pay or 0) },
             },
         })
     end
@@ -1028,6 +1051,7 @@ local function reward()
     drop_prompt(c.owner)
     drop_prompt(c.pet)
     if exists(c.pet.ped) and exists(c.owner.ped) then follow(c.pet.ped, c.owner.ped, 1.0) end
+    quiet_until = clock + 300 -- no pet turns up right after a rescue
     leaving = { owner = c.owner.ped, pet = c.pet.ped, x = c.owner.spot.x, y = c.owner.spot.y, at = clock }
     case = nil
     map_clear()
@@ -1077,7 +1101,12 @@ local function tick_owner(c, me, px, py, pz): number
         end
     elseif d < OWNER_SHOW and settle(o, d) then
         -- the marker goes from the building to the person, once
-        if o.moved and o.moved > 6 and c.stage == "owner" then map_point(o.spot) end
+        if c.stage == "return" and c.area then
+            c.area = nil -- the tag only gave the neighbourhood: here is the house
+            map_point(o.spot)
+        elseif o.moved and o.moved > 6 and c.stage == "owner" then
+            map_point(o.spot)
+        end
         o.moved = nil
         make(o, "owner", c.person.name, WorldNav.heading_between(o.spot.x, o.spot.y, px, py), function() end)
     end
@@ -1139,6 +1168,7 @@ local function tick_search(c, me, px, py, pz, speed)
         if c.kind.wild then calm(p.ped) end
         follow(p.ped, me, gap_of(c))
         p.followed = clock
+        c.area = nil
         say(tr("found", c.name))
         map_point(c.owner.spot)
         return
@@ -1281,7 +1311,7 @@ local function tick_case(dt)
         set_objective(if od < 15 then tr("obj_talk") else tr("obj_owner", c.name))
         if use(c.owner, tr("talk"), od) then
             c.stage, c.talked = "search", clock
-            make_area(c)
+            make_area(c, c.pet.spot)
             map_area(c)
             say(tr(c.kind.intro, c.name), 8000)
             if c.kind.intro2 then say_in(8.2, tr(c.kind.intro2), 9000) end
@@ -1295,6 +1325,249 @@ local function tick_case(dt)
         end
     end
 end
+
+---------------------------------------------------------------------------
+-- A lost pet that comes to you. Only a few friendly kinds do, now and then, while
+-- you are on foot and nothing else is going on. The time left is counted while you
+-- play and saved, so short sessions add up.
+---------------------------------------------------------------------------
+local VISITORS = { "dog", "dog", "cat", "raccoon" } -- the dog twice: the likeliest
+local PATIENCE = 75 -- seconds it stays around if you don't look at the collar
+
+local function next_visit(): number
+    return math.random(VISIT_MINUTES[1] * 60, math.max(VISIT_MINUTES[1], VISIT_MINUTES[2]) * 60)
+end
+
+local visit_in = -1.0
+local visit_saved = 0.0
+
+local function visit_reset()
+    visit_in = next_visit()
+    pcall(vise.storage.set, "visit_in", math.floor(visit_in))
+end
+
+local function visit_over()
+    local v = visit
+    visit = nil
+    if not v then return end
+    drop_prompt(v.pet)
+    if v.pet.ped then cast:delete(v.pet.ped) end
+end
+
+local function wanted(me): boolean
+    local ok, n = pcall(call, "PLAYER::GET_PLAYER_WANTED_LEVEL", "h->i32", me)
+    return ok and type(n) == "number" and n > 0
+end
+
+-- Somewhere open around you, not right in front of your feet.
+local function visit_try(me, px: number, py: number, pz: number): boolean
+    local lv, kinds = level(), {}
+    for _, id in VISITORS do
+        local k = KINDS[id]
+        if lv >= (k.level or 1) and #usable(k) > 0 then table.insert(kinds, id) end
+    end
+    if #kinds == 0 then return false end
+    local home = place_near(px, py, 250, 900)
+    if not home then return false end
+    local spot
+    for _ = 1, 3 do
+        local s = exact_spot({ x = px, y = py, z = pz }, 25, 1)
+        if s and math.abs(s.z - pz) < 3.5 and WorldNav.dist2d(px, py, s.x, s.y) > 14 then
+            spot = s
+            break
+        end
+    end
+    if not spot then return false end
+    local id = pick(kinds)
+    local k = KINDS[id]
+    local m, o = pick(usable(k)), pick(OWNERS)
+    local v: any = {
+        id = id, kind = k, pic = m.pic, name = pick(m.names), home = home, at = clock,
+        dist = WorldNav.dist2d(px, py, home.x, home.y),
+        person = { model = o.h, pic = o.pic, name = pick(o.names) },
+        pet = { model = m.h, spot = spot, exact = true },
+    }
+    visit = v
+    step("create visitor " .. m.h)
+    cast:spawn_async({
+        model = m.h, x = spot.x, y = spot.y, z = spot.z, heading = WorldNav.heading_between(spot.x, spot.y, px, py),
+        invincible = true, block_non_temp_events = true, async_candidates = peds_near, timeout_ms = 6000,
+    }, function(ped, err)
+        if visit ~= v then
+            if ped then cast:delete(ped) end
+            return
+        end
+        if not ped then
+            watch_late(v.pet)
+            log("the visitor did not come: " .. tostring(err))
+            visit = nil
+            return
+        end
+        v.pet.ped, v.pet.followed = ped, clock
+        off_the_roof(ped, spot.x, spot.y, spot.z)
+        follow(ped, me, 1.5)
+        visit_reset()
+        log(string.format("a lost %s came: %s, home (%.0f, %.0f)", v.pic, v.name, home.x, home.y))
+    end)
+    return true
+end
+
+-- The collar was read: from here on it is a rescue with the search already done.
+local function adopt(v, px: number, py: number)
+    visit = nil
+    offers = nil
+    local far = WorldNav.dist2d(px, py, v.home.x, v.home.y)
+    v.dist = far
+    case = {
+        stage = "return", came = true, name = v.name, kind = v.kind, pay = pay_of(v), xp = xp_of(v), flees = 0,
+        pic = v.pic, person = v.person, accepted = clock, talked = clock,
+        par_talk = 60, par_back = 150 + math.min(far, 400) * 2 / 3 + math.max(0, far - 400) / 6,
+        owner = { model = v.person.model, spot = v.home, spread = 5 }, pet = v.pet,
+    }
+    make_area(case, v.home)
+    say(tr("collar1", v.name, v.person.name), 6000)
+    say_in(6.2, tr("collar2"), 6000)
+    log(string.format("rescue started: %s, owner (%.0f, %.0f), it came by itself", v.name, v.home.x, v.home.y))
+    map_area(case)
+end
+
+local function tick_visit(dt)
+    if VISIT_MINUTES[2] <= 0 then return end
+    local busy = case ~= nil or leaving ~= nil or Photo.active() or in_mission()
+    local v = visit
+    if visit_in < 0 then
+        local ok, left = pcall(vise.storage.get, "visit_in")
+        visit_in = if ok and type(left) == "number" and left >= 0 then math.min(left, VISIT_MINUTES[2] * 60) else next_visit()
+    end
+    if busy then
+        if v then visit_over() end
+        return
+    end
+    local me = player()
+    if not me then return end
+    local px, py, pz = coords(me)
+    if not px then return end
+
+    if not v then
+        visit_in = math.max(0, visit_in - dt)
+        if clock - visit_saved > 30 then
+            visit_saved = clock
+            pcall(vise.storage.set, "visit_in", math.floor(visit_in))
+        end
+        if visit_in > 0 or clock < quiet_until then return end
+        visit_in = 15 -- the next try, if this one comes to nothing
+        if App.is_open() or in_vehicle(me) or wanted(me) then return end
+        visit_try(me, px, py, pz)
+        return
+    end
+
+    local p = v.pet
+    if not p.ped then return end -- on its way
+    if not exists(p.ped) then
+        visit_over()
+        return
+    end
+    local x, y, z = coords(p.ped)
+    if not x then return end
+    local d = WorldNav.dist3d(px, py, pz, x, y, z)
+    if v.gone then
+        if d > 45 or clock > v.gone then visit_over() end
+        return
+    end
+    if not v.met and d < 9 then
+        v.met = clock
+        say(tr("visit_" .. v.id), 6000)
+    end
+    if v.met and use(p, tr("collar"), d) then
+        adopt(v, px, py)
+        return
+    end
+    local since = clock - (v.met or v.at)
+    if d > 60 or since > PATIENCE or in_vehicle(me) then
+        step("the visitor goes its own way")
+        drop_prompt(p)
+        v.gone = clock + 40
+        p.spot = { x = x, y = y, z = z }
+        NpcDirector.clear_tasks(p.ped)
+        wander(p)
+    elseif d > 4 and clock - p.followed > 3 then
+        follow(p.ped, me, 1.5)
+        p.followed = clock
+    end
+end
+
+---------------------------------------------------------------------------
+-- The thank-you photo. It comes hours after a good rescue, by day (it is taken in
+-- the light of the moment it is opened), and stays in the reviews.
+---------------------------------------------------------------------------
+local photo_check = 20.0
+
+local function model_of(list: any, pic: string): string?
+    for _, m in list do
+        if m.pic == pic then return m.h end
+    end
+    return nil
+end
+
+local function tick_photo()
+    if clock < photo_check then return end
+    photo_check = clock + 10
+    if case or visit or leaving or #speech > 0 or App.is_open() or Photo.active() or in_mission() or not player() then return end
+    local okt, at = pcall(function() return (vise :: any).time.now() end)
+    local okh, hour = pcall(call, "CLOCK::GET_CLOCK_HOURS", "->i32")
+    if not okt or type(at) ~= "number" or not okh or hour < 8 or hour > 18 then return end
+    local list = load_reviews()
+    for i = #list, 1, -1 do
+        local r = list[i]
+        if type(r.photo_at) == "number" and not r.photo and at >= r.photo_at then
+            r.photo, r.photo_at = true, nil
+            shown_reviews = nil
+            pcall(vise.storage.set, "reviews", list)
+            photo_check = clock + 120 -- one at a time
+            say(tr("photo_new", r.owner, r.pet), 8000)
+            return
+        end
+    end
+end
+
+local function open_photo(i: number)
+    local r = load_reviews()[i]
+    if not r or not r.photo then return end
+    local owner = model_of(OWNERS, r.owner_pic)
+    local pet, big = r.model, false
+    for _, k in KINDS do
+        for _, m in k.list do
+            if m.pic == r.pic then
+                pet = pet or m.h
+                big = k.big == true
+            end
+        end
+    end
+    if not owner or not pet then return end
+    local lines = TEXT[LANG].photos or TEXT.en.photos
+    Photo.open({
+        owner = owner, pet = pet, big = big, button = tr("hint_close"), names = r.owner .. " & " .. r.pet,
+        text = (string.gsub(lines[((r.line or 1) - 1) % #lines + 1], "{pet}", r.pet)),
+        look = r.look,
+        keep = function(look)
+            r.look = look
+            pcall(vise.storage.set, "reviews", load_reviews())
+        end,
+    })
+end
+
+Photo.setup({
+    cast = cast, peds_near = peds_near, ground = top_at, unroof = off_the_roof, player = player, coords = coords,
+    can = function(): string?
+        local me = player()
+        if not me then return "no_ped" end
+        if case then return "photo_busy" end
+        if in_mission() then return "in_mission" end
+        if in_vehicle(me) or wanted(me) then return "photo_foot" end
+        return nil
+    end,
+    log = log, step = step, say = function(key) say(tr(key), 6000) end,
+})
 
 local function detect_lang()
     local lang, from = LANGUAGE, "setting"
@@ -1331,6 +1604,7 @@ local function app_model()
             steps = { tr("step1", if case then case.person.name else ""), tr("step2", name), tr("step3", name) },
             gps = tr("app_gps"), quit = tr("app_quit"), sure = tr("app_sure"), faster = tr("faster"),
             hint = tr("hint"), hint_read = tr("hint_read"), hint_back = tr("hint_back"), hint_close = tr("hint_close"), hint_set = tr("hint_set"),
+            photo = tr("photo"), photo_see = tr("photo_see"),
             empty = tr("no_reviews"), average = if avg then tr("average", points(avg)) else "",
         },
         offers = {},
@@ -1408,6 +1682,8 @@ App.setup({
             if offers then set_places() end
         elseif what == "gps" then
             map_now()
+        elseif what == "photo" then
+            open_photo(i)
         elseif what == "quit" then
             finish()
             say(tr("gave_up"))
@@ -1434,7 +1710,10 @@ vise.on_tick(function(dt)
         if player() then detect_lang() end
     end
     if case then tick_case(dt) end
+    tick_visit(dt)
+    tick_photo()
     App.tick(dt)
+    Photo.tick(dt)
 
     if leaving then
         local me = player()
@@ -1451,6 +1730,7 @@ pcall(function()
             App.shutdown()
             return
         end
+        Photo.close("reload")
         App.unload()
         clear_objective()
         Prompt.remove_all()

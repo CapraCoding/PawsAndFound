@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.2
+- The "Thank you for bringing ... home" line no longer stays on the map after a rescue.
+
+## 0.10.1
+- The owner in a thank-you photo is the same person every time you open it. Photos you already have keep whoever shows up the next time you open them.
+
+## 0.10.0
+- Now and then a lost dog, cat or raccoon comes to you by itself and follows you. The tag on its collar shows where the owner lives.
+- Owners who were happy send a photo with their pet hours later. It is a live scene with the game's own characters, and you can open it again from the review.
+
 ## 0.9.0
 - New animals: iguanas, rabbits and raccoons from level 3, alligators, crocodiles, tigers and black panthers from level 6, and black bears from level 10. They pay more money and more experience.
 - Levels now count experience (XP) and go up to 20. Your level and progress from older versions are kept.

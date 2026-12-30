@@ -13,7 +13,7 @@
 --   ready() -> boolean          a character is loaded
 --   label() -> string           the tile's name
 --   model() -> table            what to show (see draw_* below)
---   act(action, index)          "take" (index), "gps", "quit", "range"
+--   act(action, index)          "take" (index), "gps", "quit", "range", "photo" (index)
 --   opened()                    the app was just opened
 --   log(string)
 --   say(key)                    a line of text for the player
@@ -93,7 +93,7 @@ local function overlay(on: boolean)
     end
 end
 
-local function block()
+function App.block()
     for _, h in MENU_ACTIONS do
         pcall(vise.native.call, "PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 0, h, true)
         pcall(vise.native.call, "PAD::DISABLE_CONTROL_ACTION", "i32,u32,b->", 2, h, true)
@@ -430,7 +430,8 @@ local function draw_history(m: any)
             card(M, y, W - M * 2, 120, top + k == row)
             portrait(r.owner_pic, M + 14, y + 20, 80)
             portrait(r.pic, M + 100, y + 20, 80)
-            text(r.owner, M + 196, y + 14, 23, COL.ink, { face = "bold", max = 190 })
+            text(r.owner, M + 196, y + 14, 23, COL.ink, { face = "bold", max = if r.photo then 118 else 190 })
+            if r.photo then text(m.words.photo, W - M - 16, y + 19, 17, COL.gold, { face = "bold", align = "right", max = 82 }) end
             text(r.name, M + 196, y + 43, 19, COL.soft, { max = 190 })
             stars(r.score, M + 196, y + 77, 21)
             text(r.date, W - M - 16, y + 77, 17, COL.soft, { align = "right" })
@@ -452,6 +453,7 @@ local function draw_review(m: any)
         text(t[1], M + 20, y, 18, COL.soft, { max = 220 })
         text(t[2], W - M - 20, y, 18, if i == 3 then COL.green else COL.ink, { align = "right", face = "bold" })
     end
+    if r.photo then button(string.format(m.words.photo_see, Input.name("accept")), 702, true) end
 end
 
 local function draw_me(m: any)
@@ -494,6 +496,7 @@ local function draw(m: any)
         elseif reading then string.format(m.words.hint_back, Input.name("back"))
         elseif tab == 3 then string.format(m.words.hint_set, Input.name("accept"), Input.name("back"))
         else string.format(m.words.hint_close, Input.name("back"))
+    if reading and m.history[row] and m.history[row].photo then return end -- the button is there
     text(hint, W / 2, H - 38, 17, COL.soft, { align = "center", max = W - 40 })
 end
 
@@ -555,7 +558,14 @@ local function buttons(m: any)
         if n == 0 then return end
         if Input.pressed("up") then row = math.max(1, row - 1) end
         if Input.pressed("down") then row = math.min(n, row + 1) end
-        if Input.pressed("accept") then reading = not reading end
+        if Input.pressed("accept") then
+            if reading and m.history[row] and m.history[row].photo then
+                App.close()
+                host.act("photo", row)
+            else
+                reading = not reading
+            end
+        end
         return
     end
     if tab == 3 then
@@ -582,6 +592,9 @@ local function buttons(m: any)
     end
 end
 
+-- Closed, and its screen is off the phone.
+function App.is_away(): boolean return not open and rt == nil end
+
 -- Once per tick, after the rest of the mod.
 function App.tick(dt: number)
     now += dt
@@ -598,7 +611,7 @@ function App.tick(dt: number)
     end
     if not open then
         if hold_block > 0 then
-            block()
+            App.block()
             Input.poll(dt)
             if not rt and not (Input.held("back") or Input.held("accept")) then hold_block -= dt end
         end
@@ -608,7 +621,7 @@ function App.tick(dt: number)
         App.close()
         return
     end
-    block()
+    App.block()
     Draw.begin_frame(dt)
     local backend = Draw.backend()
     if backend ~= "game" and not App.test then

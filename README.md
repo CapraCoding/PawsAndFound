@@ -4,13 +4,12 @@
 ---
 ☕ **[BUY ME A COFFEE](https://buymeacoffee.com/marcelohcoe)**
 
-<<<<<<< Updated upstream
-You can buy me a coffee to support and keep developing GTA VI Story Mode. Remember, the mod is free and will always remain free!
+You can buy me a coffee to support and keep developing Paws & Found. Remember, the mod is free and will always remain free!
+
 ---
-=======
+
 **Paws & Found** - Find lost pets around Leonida and bring them home.
 
->>>>>>> Stashed changes
 **English** | [Português](#português)
 
 Paws & Found adds a lost pet app to your in-game phone in GTA VI. Pick a request, meet the owner, search the area and bring their animal back home for a reward. It starts with dogs, cats and chickens, and gets wilder as you level up.
@@ -25,7 +24,7 @@ Paws & Found adds a lost pet app to your in-game phone in GTA VI. Pick a request
 |:---:|:---:|:---:|
 | ![Find the pet](images/call.png) | ![Take it home](images/following.png) | ![Get your thanks](images/thanks.png) |
 
-**Contents:** [Features](#features) · [Requirements](#requirements) · [Install](#install) · [Open the app](#open-the-app) · [Controls](#controls) · [How a rescue works](#how-a-rescue-works) · [Reviews and levels](#reviews-and-levels) · [Languages](#languages) · [Troubleshooting](#troubleshooting) · [Roadmap](#roadmap) · [Credits](#credits)
+**Contents:** [Features](#features) · [Requirements](#requirements) · [Install](#install) · [Open the app](#open-the-app) · [Controls](#controls) · [How a rescue works](#how-a-rescue-works) · [Pets that find you](#pets-that-find-you) · [Thank-you photos](#thank-you-photos) · [Reviews and levels](#reviews-and-levels) · [Languages](#languages) · [Troubleshooting](#troubleshooting) · [Roadmap](#roadmap) · [Credits](#credits)
 
 ## Features
 
@@ -33,6 +32,8 @@ Paws & Found adds a lost pet app to your in-game phone in GTA VI. Pick a request
 - Dogs, cats and chickens from the start. Iguanas, rabbits, raccoons, alligators, crocodiles, big cats and bears join as you level up.
 - A list of requests that grows from 3 to 9 with your level.
 - You choose how far away the requests are. The farther, the bigger the reward.
+- Now and then, a lost pet finds you first: it follows you, and the tag on its collar says where it lives.
+- Happy owners send you a photo with their pet hours later, taken with the game's own characters.
 - Owners who rate you from 1 to 5 stars and leave a message, with their picture and the pet's.
 - Experience and levels that raise the reward.
 - Pets that follow you on foot, run along with your motorcycle, bicycle or scooter, and ride inside other vehicles.
@@ -118,6 +119,20 @@ The analog stick does nothing in the app.
 
 To drop a rescue, open the app and choose **Give up**. **Show on the map** marks the way again.
 
+## Pets that find you
+
+You don't have to open the app every time. After 25 to 50 minutes of play without one, a lost dog, cat or raccoon (raccoons from level 3) may come up to you on the street and follow you, as if asking for help. Only these kinds do it, and only while you are on foot, not wanted and not on a mission or a rescue.
+
+Get close and use the **Check the collar** prompt. The tag has the pet's name, the owner's name and an address: the area appears on your map, and the pet goes with you. If you ignore it, it leaves after a while.
+
+To change how often this happens, edit `VISIT_MINUTES` near the top of `scripts/paws_and_found.luau`. `{ 0, 0 }` turns it off.
+
+## Thank-you photos
+
+After a rescue with 4 stars or more, the owner sends a photo between 10 and 60 hours of the game later (20 minutes to 2 hours of real time, also counted while the game is closed). It arrives by day. Open that rescue in the **Reviews** tab to see it, as often as you like.
+
+The photo is a live scene with the owner and the pet, set up near you, so its light and background are those of the place where you open it. Do it on foot, in an open place. The owner is always the same person, but the pet's coat may differ from the day of the rescue. Rescues made before version 0.10.0 have no photo.
+
 ## Reviews and levels
 
 Every owner rates you from 1 to 5 stars. What counts is how long you took:
@@ -201,6 +216,8 @@ O Paws & Found coloca um app de animais perdidos no celular do jogo, no GTA VI. 
 - Cachorros, gatos e galinhas desde o início. Iguanas, coelhos, guaxinins, jacarés, crocodilos, grandes felinos e ursos chegam conforme você sobe de nível.
 - Uma lista de pedidos que cresce de 3 para 9 com o seu nível.
 - Você escolhe a distância dos pedidos. Quanto mais longe, maior a recompensa.
+- De vez em quando, um animal perdido encontra você primeiro: ele segue você, e a coleira diz onde ele mora.
+- Donos satisfeitos mandam uma foto com o animal horas depois, feita com os personagens do próprio jogo.
 - Donos que dão de 1 a 5 estrelas e deixam uma mensagem, com a imagem deles e do animal.
 - Experiência e níveis que aumentam a recompensa.
 - Animais que seguem você a pé, correm atrás da sua moto, bicicleta ou scooter e vão dentro dos outros veículos.
@@ -272,6 +289,20 @@ O analógico não faz nada no app.
 **Distância:** na aba **Perfil**, o botão de escolher muda a distância até os donos: 120-300 m, 300-800 m, 0,8-1,6 km, 1,6-3,2 km, 3,2-6 km, ou qualquer uma entre 120 m e 6 km. Depois dos 300 m, cada 100 m soma $20 à recompensa, e cada 250 m soma 1 XP (até 20).
 
 Para largar um resgate, abra o app e escolha **Desistir**. A opção **Marcar no mapa** mostra o caminho de novo.
+
+## Animais que encontram você
+
+Você não precisa abrir o app toda vez. Depois de 25 a 50 minutos de jogo sem nenhum, um cachorro, gato ou guaxinim perdido (guaxinins a partir do nível 3) pode chegar perto de você na rua e seguir você, como se pedisse ajuda. Só esses fazem isso, e só quando você está a pé, sem estar sendo procurado e fora de missões e resgates.
+
+Chegue perto e use o botão **Ver a coleira**. Nela estão o nome do animal, o nome do dono e um endereço: a região aparece no mapa, e o animal vai com você. Se você ignorar, ele vai embora depois de um tempo.
+
+Para mudar a frequência, edite `VISIT_MINUTES` perto do começo de `scripts/paws_and_found.luau`. `{ 0, 0 }` desliga.
+
+## Fotos de agradecimento
+
+Depois de um resgate com 4 estrelas ou mais, o dono manda uma foto entre 10 e 60 horas do jogo depois (de 20 minutos a 2 horas reais, que contam também com o jogo fechado). Ela chega de dia. Abra esse resgate na aba **Histórico** para ver, quantas vezes quiser.
+
+A foto é uma cena ao vivo com o dono e o animal, montada perto de você, então a luz e o fundo são os do lugar onde você abrir. Faça isso a pé, em um lugar aberto. O dono é sempre a mesma pessoa, mas a pelagem do animal pode ser diferente da do dia do resgate. Resgates feitos antes da versão 0.10.0 não têm foto.
 
 ## Avaliações e níveis
 
